@@ -23,7 +23,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -51,14 +50,11 @@ class MainActivity : ComponentActivity() {
   companion object {
     const val EXTRA_LAUNCH_FROM_WIDGET = "com.example.EXTRA_LAUNCH_FROM_WIDGET"
     const val ACTION_OPEN_FROM_WIDGET = "com.example.ACTION_OPEN_FROM_WIDGET"
-    const val EXTRA_OPEN_WEEKEND_INSIGHTS = "com.example.EXTRA_OPEN_WEEKEND_INSIGHTS"
-    const val ACTION_OPEN_WEEKEND_INSIGHTS = "com.example.ACTION_OPEN_WEEKEND_INSIGHTS"
   }
 
   private val viewModel: NowBriefViewModel by viewModels()
   private var isInitialActivityStart: Boolean = true
   private var skipNextOnStartForeground: Boolean = false
-  private val openWeekendInsightsRequest = mutableStateOf(false)
 
   override fun onStart() {
     super.onStart()
@@ -85,19 +81,10 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    val launchedWeekendInsights =
-      intent.action == ACTION_OPEN_WEEKEND_INSIGHTS ||
-        intent.getBooleanExtra(EXTRA_OPEN_WEEKEND_INSIGHTS, false)
     val launchedFromWidget =
       intent.action == ACTION_OPEN_FROM_WIDGET ||
         intent.getBooleanExtra(EXTRA_LAUNCH_FROM_WIDGET, false)
-    if (launchedWeekendInsights) {
-      intent.removeExtra(EXTRA_OPEN_WEEKEND_INSIGHTS)
-      intent.action = null
-      skipNextOnStartForeground = true
-      openWeekendInsightsRequest.value = true
-      viewModel.openWelcomeFromWidget()
-    } else if (launchedFromWidget) {
+    if (launchedFromWidget) {
       intent.removeExtra(EXTRA_LAUNCH_FROM_WIDGET)
       intent.action = null
       skipNextOnStartForeground = true
@@ -134,18 +121,10 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    val launchedWeekendInsights =
-      intent?.action == ACTION_OPEN_WEEKEND_INSIGHTS ||
-        intent?.getBooleanExtra(EXTRA_OPEN_WEEKEND_INSIGHTS, false) == true
     val launchedFromWidget =
       intent?.action == ACTION_OPEN_FROM_WIDGET ||
         intent?.getBooleanExtra(EXTRA_LAUNCH_FROM_WIDGET, false) == true
-    if (launchedWeekendInsights) {
-      intent?.removeExtra(EXTRA_OPEN_WEEKEND_INSIGHTS)
-      intent?.action = null
-      openWeekendInsightsRequest.value = true
-      viewModel.openWelcomeFromWidget()
-    } else if (launchedFromWidget) {
+    if (launchedFromWidget) {
       intent?.removeExtra(EXTRA_LAUNCH_FROM_WIDGET)
       intent?.action = null
       viewModel.openWelcomeFromWidget()
@@ -222,8 +201,6 @@ class MainActivity : ComponentActivity() {
             BriefFlowStep.MAIN -> {
               NowBriefScreen(
                 viewModel = viewModel,
-                openWeekendInsights = openWeekendInsightsRequest.value,
-                onWeekendInsightsHandled = { openWeekendInsightsRequest.value = false },
                 onRequestLocationPermission = {
                   val hasFine =
                     ContextCompat.checkSelfPermission(

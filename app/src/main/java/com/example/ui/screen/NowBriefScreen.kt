@@ -160,8 +160,6 @@ private enum class BriefRoute {
 fun NowBriefScreen(
   viewModel: NowBriefViewModel,
   onRequestLocationPermission: () -> Unit,
-  openWeekendInsights: Boolean = false,
-  onWeekendInsightsHandled: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val preferences by viewModel.preferences.collectAsStateWithLifecycle()
@@ -180,17 +178,10 @@ fun NowBriefScreen(
   val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
   val currentBriefState by viewModel.currentBriefState.collectAsStateWithLifecycle()
 
-  var activeRoute by remember { mutableStateOf(if (openWeekendInsights) BriefRoute.WEEKEND_INSIGHTS else BriefRoute.MAIN) }
+  var activeRoute by remember { mutableStateOf(BriefRoute.MAIN) }
   var editingCustomCard by remember { mutableStateOf<CustomBriefCard?>(null) }
   var limitsReturnRoute by remember { mutableStateOf(BriefRoute.CUSTOM_CARDS_LIST) }
   var wizardCancelRoute by remember { mutableStateOf(BriefRoute.CUSTOM_CARDS_LIST) }
-
-  LaunchedEffect(openWeekendInsights) {
-    if (openWeekendInsights) {
-      activeRoute = BriefRoute.WEEKEND_INSIGHTS
-      onWeekendInsightsHandled()
-    }
-  }
 
   var showLocationsSheet by rememberSaveable { mutableStateOf(false) }
   var showInfoSheet by rememberSaveable { mutableStateOf(false) }
@@ -605,23 +596,9 @@ fun NowBriefScreen(
                   }
                   Spacer(modifier = Modifier.height(14.dp))
 
-                  val isWeekendInsightsTime = state.forecast.currentLocalHour == 14
-                  val mainGreeting =
-                    if (isWeekendInsightsTime) {
-                      stringResource(R.string.weekend_insights_title)
-                    } else {
-                      state.brief.greeting
-                    }
-                  val mainSubtitle =
-                    if (isWeekendInsightsTime) {
-                      stringResource(R.string.weekend_insights_subtitle)
-                    } else {
-                      state.brief.subtitle
-                    }
-
                   // Glossy yellow opening generation sweep across greeting, subtitle, and summary
                   GlowingSweepTitle(
-                    text = mainGreeting,
+                    text = state.brief.greeting,
                     revealMs = shimmerMs,
                     style = MaterialTheme.typography.displayLarge,
                     startOffsetMs = 0f,
@@ -635,7 +612,7 @@ fun NowBriefScreen(
 
                   // Subtitle (e.g., "Here's what happened today.") with glossy yellow reveal sweep
                   GlowingSweepTitle(
-                    text = mainSubtitle,
+                    text = state.brief.subtitle,
                     revealMs = shimmerMs,
                     style = MaterialTheme.typography.headlineSmall,
                     startOffsetMs = 140f,
@@ -833,10 +810,8 @@ fun NowBriefScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                   }
 
-                  // [E] Weekly Workout Report Card (Morning or daily 2 PM Weekend insights window)
-                  if ((period == BriefTimePeriod.MORNING || isWeekendInsightsTime) &&
-                    preferences.showWeeklyWorkout
-                  ) {
+                  // [E] Weekly Workout Report Card (shown all day when enabled)
+                  if (preferences.showWeeklyWorkout) {
                     WeeklyWorkoutReportCard(
                       preferences = preferences,
                       onSaveWorkoutLog = viewModel::saveWorkoutLog,
@@ -857,43 +832,41 @@ fun NowBriefScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                   }
 
-                  // Weekend insights: shown automatically every day at 2:00 PM (14:00–14:59)
-                  if (isWeekendInsightsTime) {
-                    Box(
-                      modifier =
-                        Modifier.cascadeReveal(
-                          revealMs = revealMs,
-                          startMs = 640f,
-                          durationMs = 400f,
-                          distanceDp = 16.dp,
-                        )
-                    ) {
-                      WeeklyDrivingReportCard(
-                        preferences = preferences,
-                        currentLocalIsoDate = state.forecast.currentLocalIsoTime,
-                        onSaveDrivingReport = viewModel::saveDrivingReport,
+                  // Weekend insights: shown all day every day
+                  Box(
+                    modifier =
+                      Modifier.cascadeReveal(
+                        revealMs = revealMs,
+                        startMs = 640f,
+                        durationMs = 400f,
+                        distanceDp = 16.dp,
                       )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Box(
-                      modifier =
-                        Modifier.cascadeReveal(
-                          revealMs = revealMs,
-                          startMs = 670f,
-                          durationMs = 400f,
-                          distanceDp = 16.dp,
-                        )
-                    ) {
-                      WeekendPrecipitationCard(
-                        forecast = state.forecast,
-                        clockFormat = preferences.clockFormat,
-                      )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
+                  ) {
+                    WeeklyDrivingReportCard(
+                      preferences = preferences,
+                      currentLocalIsoDate = state.forecast.currentLocalIsoTime,
+                      onSaveDrivingReport = viewModel::saveDrivingReport,
+                    )
                   }
+                  Spacer(modifier = Modifier.height(24.dp))
 
-                  if (isWeekendInsightsTime && preferences.showMemories) {
+                  Box(
+                    modifier =
+                      Modifier.cascadeReveal(
+                        revealMs = revealMs,
+                        startMs = 670f,
+                        durationMs = 400f,
+                        distanceDp = 16.dp,
+                      )
+                  ) {
+                    WeekendPrecipitationCard(
+                      forecast = state.forecast,
+                      clockFormat = preferences.clockFormat,
+                    )
+                  }
+                  Spacer(modifier = Modifier.height(24.dp))
+
+                  if (preferences.showMemories) {
                     val memoriesHeadline = stringResource(R.string.memories_section_headline)
                     Box(
                       modifier =
@@ -916,37 +889,34 @@ fun NowBriefScreen(
 
                   // Spotify playlist card:
                   // - Evening brief ("Feel Good Evening Mix") ONLY during the 6:00 PM block (18:00–20:59)
-                  // - Weekend drive playlist every day at 2:00 PM (14:00–14:59)
                   // - Morning playlist during morning briefs
-                  val spotifySpec: Pair<String, SpotifyCardMood>? =
+                  // - Weekend drive playlist for all other hours
+                  val spotifySpec: Pair<String, SpotifyCardMood> =
                     when {
                       isEveningSixPmBlock ->
                         "Feel Good Evening Mix" to SpotifyCardMood.EVENING
-                      isWeekendInsightsTime ->
-                        (if (state.brief.isRaining) "Rainy Weekend Drive" else "Weekend Road Trip Mix") to
-                          SpotifyCardMood.WEEKEND_DRIVE
                       period == BriefTimePeriod.MORNING ->
                         (if (state.forecast.currentLocalHour >= 10) "Late morning 11.00-13.00" else "Fresh Morning Mix") to
                           SpotifyCardMood.MORNING
-                      else -> null
+                      else ->
+                        (if (state.brief.isRaining) "Rainy Weekend Drive" else "Weekend Road Trip Mix") to
+                          SpotifyCardMood.WEEKEND_DRIVE
                     }
-                  if (spotifySpec != null) {
-                    Box(
-                      modifier =
-                        Modifier.cascadeReveal(
-                          revealMs = revealMs,
-                          startMs = 725f,
-                          durationMs = 420f,
-                          distanceDp = 16.dp,
-                        )
-                    ) {
-                      SpotifyPlaylistCard(
-                        playlistName = spotifySpec.first,
-                        mood = spotifySpec.second,
+                  Box(
+                    modifier =
+                      Modifier.cascadeReveal(
+                        revealMs = revealMs,
+                        startMs = 725f,
+                        durationMs = 420f,
+                        distanceDp = 16.dp,
                       )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
+                  ) {
+                    SpotifyPlaylistCard(
+                      playlistName = spotifySpec.first,
+                      mood = spotifySpec.second,
+                    )
                   }
+                  Spacer(modifier = Modifier.height(24.dp))
 
                   // Calendar-connected events card (hidden during afternoon; synced directly from Android CalendarProvider)
                   if (period != BriefTimePeriod.AFTERNOON && preferences.showCalendarEvents) {
