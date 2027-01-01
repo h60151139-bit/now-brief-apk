@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Circular purple-magenta-pink-peach gradient badge -->
+    <path android:pathData="M24,2 A22,22 0 1,0 24,46 A22,22 0 1,0 24,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="22"
+                android:startY="2"
+                android:endX="26"
+                android:endY="46"
+                android:type="linear">
+                <item android:color="#8C59F7" android:offset="0.0" />
+                <item android:color="#DC68E7" android:offset="0.42" />
+                <item android:color="#F39AB8" android:offset="0.74" />
+                <item android:color="#F7D3A2" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crisp white horizon half-sun dome -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13,25.5 C13,18.9 17.9,14 24,14 C30.1,14 35,18.9 35,25.5 Z" />
+
+    <!-- Primary horizon bar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.5,24.8 L37.5,24.8 A1.4,1.4 0 0,1 37.5,27.6 L10.5,27.6 A1.4,1.4 0 0,1 10.5,24.8 Z" />
+
+    <!-- Upper soft translucent white reflection line -->
+    <path
+        android:fillColor="#BAFFFFFF"
+        android:pathData="M15,30.2 L33,30.2 A1.35,1.35 0 0,1 33,32.9 L15,32.9 A1.35,1.35 0 0,1 15,30.2 Z" />
+
+    <!-- Lower shorter soft translucent white reflection line -->
+    <path
+        android:fillColor="#A8FFFFFF"
+        android:pathData="M19.5,35.4 L28.5,35.4 A1.25,1.25 0 0,1 28.5,37.9 L19.5,37.9 A1.25,1.25 0 0,1 19.5,35.4 Z" />
+</vector>

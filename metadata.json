@@ -1,0 +1,6 @@
+{
+  "name": "Now brief",
+  "description": "Dynamic morning, evening, and night weather briefings adapted to your location, live forecast, and local time with offline caching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
