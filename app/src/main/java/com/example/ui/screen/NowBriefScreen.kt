@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.PriorityHigh
 import androidx.compose.material.icons.outlined.Settings
@@ -146,6 +147,7 @@ import java.util.Locale
 
 private enum class BriefRoute {
   MAIN,
+  WEEKEND_INSIGHTS,
   SETTINGS,
   CONTENT_TO_INCLUDE,
   CUSTOM_CARDS_LIST,
@@ -158,6 +160,8 @@ private enum class BriefRoute {
 fun NowBriefScreen(
   viewModel: NowBriefViewModel,
   onRequestLocationPermission: () -> Unit,
+  openWeekendInsights: Boolean = false,
+  onWeekendInsightsHandled: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val preferences by viewModel.preferences.collectAsStateWithLifecycle()
@@ -176,10 +180,17 @@ fun NowBriefScreen(
   val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
   val currentBriefState by viewModel.currentBriefState.collectAsStateWithLifecycle()
 
-  var activeRoute by remember { mutableStateOf(BriefRoute.MAIN) }
+  var activeRoute by remember { mutableStateOf(if (openWeekendInsights) BriefRoute.WEEKEND_INSIGHTS else BriefRoute.MAIN) }
   var editingCustomCard by remember { mutableStateOf<CustomBriefCard?>(null) }
   var limitsReturnRoute by remember { mutableStateOf(BriefRoute.CUSTOM_CARDS_LIST) }
   var wizardCancelRoute by remember { mutableStateOf(BriefRoute.CUSTOM_CARDS_LIST) }
+
+  LaunchedEffect(openWeekendInsights) {
+    if (openWeekendInsights) {
+      activeRoute = BriefRoute.WEEKEND_INSIGHTS
+      onWeekendInsightsHandled()
+    }
+  }
 
   var showLocationsSheet by rememberSaveable { mutableStateOf(false) }
   var showInfoSheet by rememberSaveable { mutableStateOf(false) }
@@ -378,6 +389,49 @@ fun NowBriefScreen(
           },
         )
       }
+      BriefRoute.WEEKEND_INSIGHTS -> {
+        val readyState = uiState as? WeatherUiState.Ready
+        if (readyState != null) {
+          WeekendInsightsPage(
+            forecast = readyState.forecast,
+            brief = readyState.brief,
+            preferences = preferences,
+            autoMemoryPhotoUri = autoMemoryPhotoUri,
+            lastMonthDateRange = lastMonthDateRange,
+            onSaveDrivingReport = viewModel::saveDrivingReport,
+            onSaveWorkoutLog = viewModel::saveWorkoutLog,
+            onOpenMemoryStory = { showMemoryStory = true },
+            onOpenSettings = { activeRoute = BriefRoute.SETTINGS },
+            onBack = { activeRoute = BriefRoute.MAIN },
+          )
+        } else {
+          AmbientBriefBackground(modifier = Modifier.fillMaxSize()) {
+            Column(
+              modifier =
+                Modifier.fillMaxSize()
+                  .statusBarsPadding()
+                  .navigationBarsPadding()
+                  .padding(horizontal = 24.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+              Column(modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)) {
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                  text = stringResource(R.string.weekend_insights_title),
+                  style = MaterialTheme.typography.displayLarge,
+                  color = palette.textPrimary,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                  text = stringResource(R.string.weekend_insights_subtitle),
+                  style = MaterialTheme.typography.headlineSmall,
+                  color = palette.textSecondary,
+                )
+              }
+            }
+          }
+        }
+      }
       BriefRoute.MAIN -> {
   AmbientBriefBackground(modifier = Modifier.fillMaxSize()) {
     Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -551,9 +605,23 @@ fun NowBriefScreen(
                   }
                   Spacer(modifier = Modifier.height(14.dp))
 
+                  val isWeekendInsightsTime = state.forecast.currentLocalHour == 14
+                  val mainGreeting =
+                    if (isWeekendInsightsTime) {
+                      stringResource(R.string.weekend_insights_title)
+                    } else {
+                      state.brief.greeting
+                    }
+                  val mainSubtitle =
+                    if (isWeekendInsightsTime) {
+                      stringResource(R.string.weekend_insights_subtitle)
+                    } else {
+                      state.brief.subtitle
+                    }
+
                   // Glossy yellow opening generation sweep across greeting, subtitle, and summary
                   GlowingSweepTitle(
-                    text = state.brief.greeting,
+                    text = mainGreeting,
                     revealMs = shimmerMs,
                     style = MaterialTheme.typography.displayLarge,
                     startOffsetMs = 0f,
@@ -567,7 +635,7 @@ fun NowBriefScreen(
 
                   // Subtitle (e.g., "Here's what happened today.") with glossy yellow reveal sweep
                   GlowingSweepTitle(
-                    text = state.brief.subtitle,
+                    text = mainSubtitle,
                     revealMs = shimmerMs,
                     style = MaterialTheme.typography.headlineSmall,
                     startOffsetMs = 140f,
@@ -727,10 +795,6 @@ fun NowBriefScreen(
                   }
 
                   val period = state.brief.period
-                  val isWeekend =
-                    remember(state.forecast.currentLocalIsoTime, state.forecast.timezoneId) {
-                      BriefingGenerator.isLocalWeekend(state.forecast)
-                    }
                   val isEveningSixPmBlock = state.brief.timeBlock == BriefTimeBlock.EVENING_BRIEF
 
                   // Automatic alarm card (shown only at night/midnight, directly under the weather card)
@@ -769,8 +833,8 @@ fun NowBriefScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                   }
 
-                  // [E] Weekly Workout Report Card (Morning or Weekends outside night)
-                  if ((period == BriefTimePeriod.MORNING || (isWeekend && period != BriefTimePeriod.NIGHT)) &&
+                  // [E] Weekly Workout Report Card (Morning or daily 2 PM Weekend insights window)
+                  if ((period == BriefTimePeriod.MORNING || isWeekendInsightsTime) &&
                     preferences.showWeeklyWorkout
                   ) {
                     WeeklyWorkoutReportCard(
@@ -793,8 +857,8 @@ fun NowBriefScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                   }
 
-                  // Weekend insights: Weekly driving report + live 10 AM–3 PM rain bar strip
-                  if (isWeekend) {
+                  // Weekend insights: shown automatically every day at 2:00 PM (14:00–14:59)
+                  if (isWeekendInsightsTime) {
                     Box(
                       modifier =
                         Modifier.cascadeReveal(
@@ -829,7 +893,7 @@ fun NowBriefScreen(
                     Spacer(modifier = Modifier.height(24.dp))
                   }
 
-                  if (isWeekend && preferences.showMemories) {
+                  if (isWeekendInsightsTime && preferences.showMemories) {
                     val memoriesHeadline = stringResource(R.string.memories_section_headline)
                     Box(
                       modifier =
@@ -852,13 +916,13 @@ fun NowBriefScreen(
 
                   // Spotify playlist card:
                   // - Evening brief ("Feel Good Evening Mix") ONLY during the 6:00 PM block (18:00–20:59)
-                  // - Weekend drive playlist on weekends outside the 6:00 PM block
-                  // - Morning playlist during weekday morning briefs
+                  // - Weekend drive playlist every day at 2:00 PM (14:00–14:59)
+                  // - Morning playlist during morning briefs
                   val spotifySpec: Pair<String, SpotifyCardMood>? =
                     when {
                       isEveningSixPmBlock ->
                         "Feel Good Evening Mix" to SpotifyCardMood.EVENING
-                      isWeekend && period != BriefTimePeriod.NIGHT ->
+                      isWeekendInsightsTime ->
                         (if (state.brief.isRaining) "Rainy Weekend Drive" else "Weekend Road Trip Mix") to
                           SpotifyCardMood.WEEKEND_DRIVE
                       period == BriefTimePeriod.MORNING ->
@@ -1037,7 +1101,7 @@ fun NowBriefScreen(
 
                   Spacer(modifier = Modifier.height(12.dp))
 
-                  // Bottom-right circular (!) and Settings gear buttons
+                  // Bottom row: Weekend insights shortcut on left + circular (!) and Settings gear on right
                   Row(
                     modifier =
                       Modifier.fillMaxWidth()
@@ -1048,24 +1112,61 @@ fun NowBriefScreen(
                           durationMs = 240f,
                           distanceDp = 12.dp,
                         ),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                   ) {
-                    FooterCircleButton(
-                      icon = Icons.Outlined.PriorityHigh,
-                      contentDescription = stringResource(R.string.cd_brief_info),
-                      outlinedRing = true,
-                      onClick = { showInfoSheet = true },
-                      testTag = "info_button",
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    FooterCircleButton(
-                      icon = Icons.Outlined.Settings,
-                      contentDescription = stringResource(R.string.cd_brief_settings),
-                      outlinedRing = false,
-                      onClick = { activeRoute = BriefRoute.SETTINGS },
-                      testTag = "settings_button",
-                    )
+                    Row(
+                      modifier =
+                        Modifier.heightIn(min = 48.dp)
+                          .clip(CircleShape)
+                          .background(palette.cardSurface)
+                          .border(1.dp, palette.cardBorder, CircleShape)
+                          .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(bounded = true, color = palette.rippleColor),
+                            onClick = { activeRoute = BriefRoute.WEEKEND_INSIGHTS },
+                          )
+                          .padding(horizontal = 16.dp, vertical = 12.dp)
+                          .testTag("weekend_insights_button"),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Outlined.DateRange,
+                        contentDescription = null,
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Text(
+                        text = stringResource(R.string.weekend_insights_title),
+                        fontFamily = headingFont,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.5.sp,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    }
+
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                      FooterCircleButton(
+                        icon = Icons.Outlined.PriorityHigh,
+                        contentDescription = stringResource(R.string.cd_brief_info),
+                        outlinedRing = true,
+                        onClick = { showInfoSheet = true },
+                        testTag = "info_button",
+                      )
+                      FooterCircleButton(
+                        icon = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.cd_brief_settings),
+                        outlinedRing = false,
+                        onClick = { activeRoute = BriefRoute.SETTINGS },
+                        testTag = "settings_button",
+                      )
+                    }
                   }
               }
             }

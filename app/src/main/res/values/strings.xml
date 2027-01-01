@@ -113,4 +113,9 @@
     <string name="humidity_label">Humidity</string>
     <string name="wind_label">Wind</string>
     <string name="peak_uv_label">Peak UV</string>
+    <string name="weekend_insights_title">Weekend insights</string>
+    <string name="weekend_insights_subtitle">Start your weekend with this briefing.</string>
+    <string name="weekend_insights_back">Back to today\'s brief</string>
+    <string name="widget_weekend_insights_label">Weekend insights</string>
+    <string name="widget_weekend_insights_description">Quick-launch your Weekend insights briefing from the home screen.</string>
 </resources>
